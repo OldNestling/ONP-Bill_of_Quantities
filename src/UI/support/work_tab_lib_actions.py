@@ -26,6 +26,10 @@ from Core.Soils import Soil, Gesn5
 from Core.UserLibs import Library, Group, MainElement
 from ..ui_utilities import create_ok_cancel_buttons, create_separator
 
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+	from Core.Project import Project 
+
 class Earth_Work_Dialog(QDialog):
 	""" Окно создания позиции земляной работы """
 	def __init__(self, parent, manager):
@@ -89,8 +93,8 @@ class Excavation_SubDialog(QWidget):
 		super().__init__(parent)
 		self.manager = manager
 		# запуск диалого может быть только при менеджере с проектом, поэтому без проверок
-		self.project = self.manager.project
-		self.soils_data = self.project.get_soils_gesn1_data()	# Список кортежей
+		self.project: Project = self.manager.project
+		self.soils_data = self.project.get_soils_GESN1_data()	# Список кортежей
 		self.sources_data = self.project.get_sources_data()		# Список кортежей
 		self.machines_data = self.project.get_machines_data()	# Словарь с списками
 		self.setup_excavation_ui()
@@ -284,8 +288,8 @@ class Drilling_Piles_SubDialog(QWidget):
 	def __init__(self, parent, manager: BoQ_manager):
 		super().__init__(parent)
 		self.manager = manager
-		self.project = self.manager.project
-		self.soils_data = self.project.get_soils_gesn5_data()	# Список объектов
+		self.project: Project = self.manager.project
+		self.soils_data = self.project.get_soils_GESN5_data()	# Список объектов
 		self.machines_data: dict = self.project.get_machines_data()	# Словарь с списками
 		self.setup_drilloing_ui()
 

@@ -646,7 +646,7 @@ class User_Libs_Tab(QWidget):
 		if not index.isValid():
 			return
 		col = index.column()
-		if col < 3 or col > 7:
+		if col < 3 or col in (4, 6):
 			return
 		cell_text = index.data(Qt.ItemDataRole.DisplayRole) or ""
 		tooltip = index.data(Qt.ItemDataRole.ToolTipRole)

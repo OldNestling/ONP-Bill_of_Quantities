@@ -80,7 +80,7 @@ def global_exception_handler(exc_type, exc_value, exc_tb):
 	show_critical_error(error_msg)
 	# Завершаем приложение после закрытия окна
 	QApplication.quit()
-	sys.exit(1)
+
 
 # Устанавливаем глобальный перехватчик для исключений вне событий Qt
 sys.excepthook = global_exception_handler
@@ -90,11 +90,16 @@ class CustomApplication(QApplication):
 	def notify(self, receiver, event):
 		try:
 			return super().notify(receiver, event)
+		except SystemExit:
+			# штатный выход — не превращаем в «критическую ошибку»
+			return False
 		except Exception:
-			# Перехватываем любые исключения в событиях и слотах
 			exc_type, exc_value, exc_tb = sys.exc_info()
-			global_exception_handler(exc_type, exc_value, exc_tb)
-			return False   # говорим Qt, что событие не обработано
+			try:
+				global_exception_handler(exc_type, exc_value, exc_tb)
+			except SystemExit:
+				pass
+			return False
 
 
 def main():

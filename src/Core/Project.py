@@ -840,7 +840,7 @@ class File_BoQ:
 		"""	Удаляет файл блокировки	"""
 		username = get_user_log('get_name')
 		filename: Path = self.path.parent / f'{self.path.stem}__{username}.lock'
-		filename.unlink()
+		filename.unlink(missing_ok=True)
 
 
 	def remove_lock(self):
