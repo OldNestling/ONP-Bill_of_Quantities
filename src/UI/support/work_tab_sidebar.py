@@ -21,12 +21,11 @@ from PyQt6.QtWidgets import (
 	QToolBox, QMessageBox, QDialog
 	)
 from PyQt6.QtGui import QIntValidator, QAction, QColor
-from PyQt6.QtCore import Qt, pyqtSignal, QModelIndex, QDate
+from PyQt6.QtCore import Qt, pyqtSignal, QModelIndex, QDate, QSize
 from ..ui_utilities import create_separator, create_ok_cancel_buttons
 from ..resources.icons import Icons
 from ..support.Calculator import CalculatorWidget 
 from Core.BoQ import BoQ_manager, Section, Link, PositionLine
-from Core.Utilities import convert_value
 from Core.Project import Project
 
 
@@ -559,7 +558,7 @@ class Links_Editor(QWidget):
 
 class Doc_Selector_Dialog(QDialog):
 	""" Окно выбора документа для ссылки """
-	def __init__(self, parent, docs: list[tuple[str, int]]):
+	def __init__(self, parent, docs: list[tuple[int, str]]):
 		super().__init__(parent)
 		self.setWindowTitle('Выбор документа')
 		self.setModal(True)
@@ -568,14 +567,15 @@ class Doc_Selector_Dialog(QDialog):
 		self.tags = []
 
 		self.setup_ui()
+		self.resize(700, 500)
 
 
 	def setup_ui(self):
 		layout = QVBoxLayout(self)
 		self.docs_list = QListWidget()
 
-		for name, tag in self.docs:
-			self.docs_list.addItem(f'{tag}: {name}')
+		for tag, name_with_code in self.docs:
+			self.docs_list.addItem(f'{tag}: {name_with_code}')
 			self.tags.append(tag)
 
 		layout.addWidget(self.docs_list)

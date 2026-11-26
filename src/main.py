@@ -29,7 +29,7 @@
 
 import sys, traceback, os
 
-from Templates.styles import get_css
+from styles import get_css
 from UI.project_window import Project_Window
 from Core.Utilities import resource_path, get_platform
 
@@ -101,6 +101,7 @@ class CustomApplication(QApplication):
 				pass
 			return False
 
+# =======================================================================================
 
 def main():
 	app = CustomApplication(sys.argv)

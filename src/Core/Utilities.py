@@ -83,13 +83,15 @@ def decimal_round(number, precision=2):
 	return Decimal(str(number)).quantize(Decimal(quantize_str), rounding=ROUND_HALF_UP)
 
 
-def clearing_string(string):
+def clearing_string(string, has_line_break = False):
 	"""Подготовка строки для вычисления."""
 	s = str(string) # на всякий
 	s = s.strip()
-	s = s.replace(' ', '')
-	s = s.replace('\n', '')
 	s = s.replace(',', '.')
+	while '  ' in s:
+		s = s.replace(' ', '')
+	if not has_line_break:
+		s = s.replace('\n', '')
 	return s
 
 

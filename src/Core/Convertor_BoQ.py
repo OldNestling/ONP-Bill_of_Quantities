@@ -19,6 +19,7 @@ import orjson
 import jsonschema
 from jsonschema import ValidationError
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape
 from datetime import datetime, timezone
 from pathlib import Path
 from openpyxl import load_workbook
@@ -909,13 +910,21 @@ class PDFGenerator:
 
 		return table_data, row_keep_together
 
+
+	def _para(self, text, style):
+		"""Текст -> Paragraph с сохранением переносов и экранированием спецсимволов."""
+		if text is None:
+			return Paragraph("", style)
+		s = escape(str(text)).replace('\r\n', '\n').replace('\r', '\n').replace('\n', '<br/>')
+		return Paragraph(s, style)
+
 	
 	def _make_work_row(self, work: Work, styles):
 		"""Создает строку таблицы для работы."""
 		# Номер работы
 		num = Paragraph(str(work.num) if work.num else "", styles['table_cell_center'])
 		# Наименование
-		name = Paragraph(work.name or "", styles['table_cell_left'])
+		name = self._para(work.name or "", styles['table_cell_left'])
 		# Ед. изм.
 		unit = Paragraph(work.unit.replace(' ', '<br/>') or "", styles['table_cell_center'])
 		# Объем
@@ -924,9 +933,9 @@ class PDFGenerator:
 		formula = Paragraph(work.quantity_formula or "", styles['table_cell_center'])
 		# Ссылка
 		link_text = work.planned_links
-		link_para = Paragraph(link_text, styles['table_cell_left'])
+		link_para = self._para(link_text, styles['table_cell_left'])
 		# Комментарий
-		comment = Paragraph(work.comment or "", styles['table_cell_left'])
+		comment = self._para(work.comment or "", styles['table_cell_left'])
 		return [num, name, unit, quantity, formula, link_para, comment]
 
 
@@ -935,13 +944,13 @@ class PDFGenerator:
 		num = Paragraph(str(resource.num) if resource.num else "", styles['table_cell_center'])
 	
 		indented_name = resource.name if resource.name else ""
-		name = Paragraph(indented_name, styles['table_cell_left'])
+		name = self._para(indented_name, styles['table_cell_left'])
 		unit = Paragraph(resource.unit or "", styles['table_cell_center'])
 		quantity = Paragraph(str(resource.quantity) if resource.quantity is not None else "", styles['table_cell_center'])
 		formula = Paragraph(resource.quantity_formula or "", styles['table_cell_center'])
 		link_text = resource.planned_links
-		link_para = Paragraph(link_text, styles['table_cell_left'])
-		comment = Paragraph(resource.comment or "", styles['table_cell_left'])
+		link_para = self._para(link_text, styles['table_cell_left'])
+		comment = self._para(resource.comment or "", styles['table_cell_left'])
 		return [num, name, unit, quantity, formula, link_para, comment]
 
 

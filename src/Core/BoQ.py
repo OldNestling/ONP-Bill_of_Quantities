@@ -516,10 +516,11 @@ class BoQ_manager:
 
 		def __compare_res(obj: Work | Resource):
 			nonlocal is_changed
-			compare_name_res = obj.compare_name()
-			compare_qnt_res = obj.check_qnt_and_depends()
-			compare_comment_res = obj.compare_comment_and_dependents()
-			if any((compare_name_res, compare_qnt_res, compare_comment_res)): is_changed = True
+			checks = set()
+			checks.add(obj.compare_name())
+			checks.add(obj.check_qnt_and_depends())
+			checks.add(obj.compare_comment_and_dependents())
+			if False in checks: is_changed = True
 
 		for section in self.sections:
 			section: Section
@@ -999,7 +1000,7 @@ class BoQ_manager:
 			self.add_filled_object(new_resource)
 			new_resource.name = f'=@{sub_el.alias_resource}'
 			new_resource.unit = sub_el.raw_resource_unit
-			new_resource.raw_quantity_formula = f'=@{sub_el.alias_factor}*{work.format_address}'
+			new_resource.raw_quantity_formula = f'=@{work.format_address}*{sub_el.alias_factor}'
 			new_resource.raw_comment = f'=@{sub_el.alias_note2}'
 			work.dependents.add(new_resource)
 			return new_resource
@@ -1051,6 +1052,7 @@ class BoQ_manager:
 	def clear_all(self):
 		self.sections.clear()
 		self.links = set()
+		self.is_modified = True
 
 
 	def clear_works(self, index) -> bool:
@@ -1062,6 +1064,7 @@ class BoQ_manager:
 		section: Section = self.sections[index]
 		section.prepare_to_works_remove()
 		section.works.clear()
+		self.is_modified = True
 		return True
 
 
@@ -1077,6 +1080,7 @@ class BoQ_manager:
 			resource: Resource
 			resource.prepare_to_remove()
 		work.resources.clear()
+		self.is_modified = True
 		return True
 
 
@@ -1091,76 +1095,78 @@ class BoQ_manager:
 		if isinstance(obj, Work) or isinstance(obj, Resource):
 			obj.remove_links_from_manager()
 			obj.links.clear()
+			self.is_modified = True
 
- 
-	def remove_obj(self, indexes: tuple, index_link: int | None = None, in_archive = False) -> bool:
+
+	def _remove_section(self, index_section: int, in_archive: bool) -> bool:
+		"""Удаляет раздел из основной коллекции или из архива."""
+		sections = self.sections if not in_archive else self.archive
+		obj: Section = sections.pop(index_section)
+		if not in_archive:
+			obj.prepare_to_works_remove()
+			self.restore_addresses_in_collection(sections, index_section)
+			self.calculate_pos_nums()
+		self.is_modified = True
+		return True
+
+
+	def _remove_work(self, index_section: int, index_work: int, in_archive: bool) -> bool:
+		"""Удаляет позицию работы из указанного раздела."""
+		sections = self.sections if not in_archive else self.archive
+		section: Section = sections[index_section]
+		obj: Work = section.works.pop(index_work)
+		if not in_archive:
+			obj.prepare_to_remove()
+			self.restore_addresses_in_collection(section, index_work)
+			self.calculate_pos_nums()
+		self.is_modified = True
+		return True
+
+
+	def _remove_resource(
+		self, index_section: int, index_work: int, index_resource: int, in_archive: bool
+	) -> bool:
+		"""Удаляет ресурс из указанной позиции работы."""
+		sections = self.sections if not in_archive else self.archive
+		section: Section = sections[index_section]
+		work: Work = section.works[index_work]
+		obj: Resource = work.resources.pop(index_resource)
+		if not in_archive:
+			obj.prepare_to_remove()
+			self.restore_addresses_in_collection(work, index_resource)
+			self.recalculate_resources_nums(work)
+		self.is_modified = True
+		return True
+
+	
+	def remove_obj(self, indexes: tuple, in_archive = False) -> bool:
 		"""
 		Удаляет раздел, позицию работы или вложенный в неё ресурс из основного накопителя или из архива
 
 		### Args:
 			- :indexes: кортеж с координатами объекта
-			- :index_link: Индекс ссылки
-		### Returins:
+			- :in_archive: работа с архивом вместо основной коллекции
+		### Returns:
 			- :bool: Результат успешности удаления
 		"""
-		solution = self._check_access_to_obj(indexes, in_archive)
-
-		if not solution:
+		if not self._check_access_to_obj(indexes, in_archive):
 			return False
-		
+
 		index_section, index_work, index_resource = indexes
+
 		# Удаление раздела
 		if index_section is not None and index_work is None and index_resource is None:
-			sections = self.sections if not in_archive else self.archive
-			obj: Section = sections.pop(index_section)
-			if not in_archive:
-				obj.prepare_to_works_remove()
-				self.restore_addresses_in_collection(sections, index_section)
-				self.calculate_pos_nums()
-			return True
-		# Удаление позиции
-		elif  index_resource is None and index_link is None:
-			sections = self.sections if not in_archive else self.archive
-			section: Section = sections[index_section]
-			obj: Work = section.works.pop(index_work)
-			if not in_archive:
-				obj.prepare_to_remove()
-				self.restore_addresses_in_collection(section, index_work)
-				self.calculate_pos_nums()
-			return True
+			return self._remove_section(index_section, in_archive)
+
+		# Удаление позиции работы
+		if index_resource is None:
+			return self._remove_work(index_section, index_work, in_archive)
+
 		# Удаление ресурса
-		elif index_resource is not None and index_link is None:
-			sections = self.sections if not in_archive else self.archive
-			section: Section = sections[index_section]
-			work: Work = section.works[index_work]
-			obj: Resource = work.resources.pop(index_resource)
-			if not in_archive:
-				obj.prepare_to_remove()
-				self.restore_addresses_in_collection(work, index_resource)
-				self.recalculate_resources_nums(work)
-			return True
-		# Удаление ссылки у позиции
-		elif index_resource is None and index_link is not None:
-			section: Section = self.sections[index_section]
-			work: Work = section.works[index_work]
-			try:
-				obj: Link = work.links.pop(index_link)
-				self.links.remove(obj)
-			except KeyError:
-				pass
-			return True
-		elif index_link is not None:
-			section: Section = self.sections[index_section]
-			work: Work = section.works[index_work]
-			resource: Resource = work.resources[index_resource]
-			try:
-				obj: Link = resource.links.pop(index_link)
-				self.links.remove(obj)
-			except KeyError:
-				pass
-			return True
-		else:
-			return False
+		if index_resource is not None:
+			return self._remove_resource(index_section, index_work, index_resource, in_archive)
+
+		return False
 
 
 	def drop_to_archive(self, indexes: tuple) -> bool:
@@ -1401,8 +1407,6 @@ class BoQ_manager:
 
 				new_obj.init_works_in_system(self)
 				self.calculate_pos_nums()
-				self.is_modified = True
-				return True
 
 			# ---------- Вставка работы ----------
 			elif obj_type is Work:
@@ -1425,8 +1429,6 @@ class BoQ_manager:
 				new_obj.clear_dependets()
 				new_obj.init_self_in_system(self)
 				self.calculate_pos_nums()
-				self.is_modified = True
-				return True
 
 			# ---------- Вставка ресурса ----------
 			elif obj_type is Resource:
@@ -1450,12 +1452,13 @@ class BoQ_manager:
 
 				new_obj.init_self_in_system(self)
 				self.recalculate_resources_nums(work)
-				self.is_modified = True
-				return True
+
+			self.is_modified = True
+			return True
+
 		except Exception as e:
 			print(f'[DEBUG: paste_object] {e}')
 			return False
-		return False
 
 	# -------------------------------- Вспомогательное ------------------------------------
 	def _check_access_to_obj(self, indexes: tuple, in_archive = False) -> bool:

@@ -687,9 +687,9 @@ class Project:
 			self.libraries_manager, self.machinery_manager)
 
 		for i, key in enumerate(LIB_KEYS[4:]):
-			if __get_instruction(key) is False: #не долежит импорту
+			if __get_instruction(key) is False: #не подлежит импорту
 				continue
-			manager = managers[i].path
+			manager = managers[i]
 			__import_lib_data(key, manager)
 		# -----//-----
 		

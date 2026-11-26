@@ -56,6 +56,7 @@ class ProjectDataImporter(QDialog):
 		self.property_btns: list[QPushButton] = []
 		self.setup_ui()
 
+
 	def setup_ui(self):
 		# --- строка пути ---
 		self.path_edit = QLineEdit()
@@ -135,13 +136,17 @@ class ProjectDataImporter(QDialog):
 				)
 				self.property_btns.append(btn_property)
 				self.imports_layout.addWidget(btn_property, row, 2, Qt.AlignmentFlag.AlignCenter)
-		# --- // ---
+
+				# открываем селектор при переводе чекбокса в checked
+				checkbox.clicked.connect(
+					lambda checked, idx=property_idx:
+						self.open_lib_elements_selector(idx) if checked else None
+				)
 
 		# --- Кнопка импорта ---
 		self.btn_import = QPushButton('Импортировать')
 		self.btn_import.setEnabled(False)
 		self.btn_import.clicked.connect(self.start_import)
-		# --- // ---
 
 		# --- Компановка ---
 		layout = QVBoxLayout(self)
@@ -161,7 +166,7 @@ class ProjectDataImporter(QDialog):
 
 		layout.addWidget(self.btn_import)
 		layout.setAlignment(self.btn_import, Qt.AlignmentFlag.AlignHCenter)
-		# --- // ---
+
 
 	def browse_path(self):
 		""" Открывает проводник для выбора каталога """
@@ -193,6 +198,7 @@ class ProjectDataImporter(QDialog):
 		self.btn_import.setEnabled(False)
 		self.instructions['user_libs_selection'] = []
 
+
 	def __turn_status_lib(self, index: int, mod: bool):
 		""" Устанавливает иконку о наличии данных для импорта для одной строки """
 		if mod:
@@ -202,6 +208,7 @@ class ProjectDataImporter(QDialog):
 		else:
 			self.status_labels[index].setPixmap(Icons.close.pixmap(16, 16))
 			self.status_labels[index].setToolTip('Данные отсутствуют')
+
 		
 	def __init__import_data(self):
 		""" Создаёт виджеты с данными о импорте """
@@ -243,8 +250,12 @@ class ProjectDataImporter(QDialog):
 		for i, btn in enumerate(self.property_btns):
 			btn.setEnabled(bool(data.get(keys[i], False)))
 
+
 	def open_lib_elements_selector(self, idx: int):
 		""" Открывает окно выбора элементов библиотеки для импорта """
+		if not self.data_from_import:
+			return
+		
 		# получаем ключ выбранной библиотеки
 		key = self.LIB_KEYS[4:][idx]	# soils_lib, sources_lib, user_libs, machinery_lib
 		# получаем данные для библиотеки
@@ -256,12 +267,14 @@ class ProjectDataImporter(QDialog):
 			self.instructions[f'{key}_selection'] = dialog.get_data()
 			self.checkboxes[self.LIB_KEYS.index(key)].setChecked(True)
 
+
 	def __get_instructions(self):
 		selections = [checkbox.isChecked() for checkbox in self.checkboxes]
 		keys = [key for key in self.instructions.keys() if not key.endswith('_selection')]
 
 		for is_sel, key in enumerate(keys):
 			self.instructions[key] = selections[is_sel]
+
 
 	def start_import(self):
 		if not any([cb.isChecked() for cb in self.checkboxes]):
@@ -315,6 +328,7 @@ class ProjectDataImporter(QDialog):
 		self.accept()
 
 
+
 class SelectUserlibsDialog(QDialog):
 	""" Открывает окно селектара пользовательских библиотек для импорта """
 	def __init__(self, parent, libs_data: dict, key: str):
@@ -345,7 +359,7 @@ class SelectUserlibsDialog(QDialog):
 		self.libs_list.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
 		self.fill_libs_list()
 
-		btns = create_ok_cancel_buttons(self, False)
+		btns = create_ok_cancel_buttons(self, False, ok_text='Выбрать')
 
 		layout.addWidget(self.libs_list)
 		layout.addWidget(btns)

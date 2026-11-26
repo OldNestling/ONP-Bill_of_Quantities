@@ -526,15 +526,20 @@ class PositionLine(ABC):
 		self._set_name_cache(current_name)
 
 	
-	def compare_name(self, text = None):
-		""" Проверяет изменение в наименовании позиции и сбрасывает статус "осметчено" """
+	def compare_name(self, text = None) -> bool:
+		"""
+		Проверяет изменение в наименовании позиции и сбрасывает статус "осметчено"
+		
+		:text: заранее вычисленная проверяемая строка (опционально)
+		:return: `True`, если проверка пройдена и изменений нет
+		"""
 		name = self.name if text is None else text 
 		hash_name = get_hash_text(name)
 		if self._name_hash != hash_name:
 			self._name_hash = hash_name
 			if self.status_calculated:
 				self.status_calculated = False
-				return False	# чтобы избежать сообщение о изменении,
+				return False
 			else: return True	# если позиции всё равно не осмечены
 		else: return True
 
@@ -629,7 +634,7 @@ class PositionLine(ABC):
 	def raw_quantity_formula(self, formula):
 		""" Назначачает новую формулу с контролем зависимостей """
 		old_formula = self.raw_quantity_formula
-		clr_text = clearing_string(formula)
+		clr_text = clearing_string(formula, has_line_break=True)
 		self.compare_and_process_relations(old_formula, clr_text, self._raw_comment)
 		if not clr_text.startswith('=') and ('@' in clr_text or re.match(self.PATTERN, clr_text)):
 			clr_text = '=' + clr_text
@@ -643,7 +648,7 @@ class PositionLine(ABC):
 	def quantity_formula(self) -> str:
 		""" Видимая формула позиции с обработанными ссылками на библиотеку проекта и позиции, 
 		а также вычисленными результатами внутренних пользовательских формул, которые не должны быть видны """
-		raw_formula = self.raw_quantity_formula
+		raw_formula = self.raw_quantity_formula.replace('\n', '')
 		if not raw_formula:
 			return None
 		if not raw_formula.startswith('='):				# Без внешних данных и обработки
@@ -698,8 +703,8 @@ class PositionLine(ABC):
 		### Args:
 			- :res: уже вычисленный результат, чтобы не делать лишние действия
 			- :isSetFlag: сигнал о том, что необходимо установить флаг формулы
-		### Returns:
-			Результат прохождения проверки. Если проверка не пройдена, то будут проверены зависимости
+		
+		:return: `True`, если проверка пройдена, иначе будут проверены зависимости
 		"""
 		if res is None:
 			res = self.quantity
@@ -723,14 +728,15 @@ class PositionLine(ABC):
 		### Args:
 			- :res: уже вычисленный результат, чтобы не делать лишние действия
 			- :isSetFlag: сигнал о том, что необходимо установить флаг формулы
+
+		:return: `True`, если проверка пройдена
 		"""
 		check = self.compare_qnt(res, isSetFlag)
-		checks = set()
 		if not check:
 			for depend in (self.dependents or ()):
-				checks.add(depend.check_qnt_and_depends())
-		if not check or not any(checks):
-			return False
+				# обновляем кэши/статусы зависимых
+				depend.check_qnt_and_depends()
+		if not check: return False
 		return True
 
 	# ---------------------------------- Примечание -------------------------------------
@@ -780,6 +786,9 @@ class PositionLine(ABC):
 		"""
 		Проверяет изменение в комментарии позиции, сбрасывает статус "осметчено",
 		проверяет зависимости
+		
+		:text: заранее вычисленный текст (опционально)
+		:return: `True`, если проверка пройдена
 		"""
 		hash_comment = get_hash_text(self.comment if text is None else text)
 		if self._comment_hash != hash_comment:
@@ -787,7 +796,6 @@ class PositionLine(ABC):
 			self._comment_hash = hash_comment
 			for depend in (self.dependents or ()):
 				depend.check_qnt_and_depends()
-				depend._set_comment_cache()
 				depend.compare_comment_and_dependents()
 			return False
 		else: return True
@@ -1175,6 +1183,7 @@ class PositionLine(ABC):
 		self.manager = manager
 		self.add_links_to_manager()
 		self.add_self_to_dependents()
+		self.update_cache_fields()
 
 	
 	def make_static(self):

@@ -1036,9 +1036,9 @@ class BoQ_View(QWidget):
 		try:
 			if isinstance(item, Section):
 				idx_section = self.manager.archive.index(item)
-				self.manager.remove_obj((idx_section, None, None), None, True)
+				self.manager.remove_obj((idx_section, None, None), True)
 			elif isinstance(item, (Work, Resource)):
-				self.manager.remove_obj(item.address, None, True)
+				self.manager.remove_obj(item.address, True)
 		finally:
 			model.endResetModel()
 		view.expandAll()

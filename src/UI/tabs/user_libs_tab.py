@@ -93,13 +93,15 @@ class User_Libs_Tab(QWidget):
 		# Поле ввода (редактирования) имени библиотеки
 		self.control_panel.addWidget(QLabel('Наименование библиотеки:'))
 		self.lib_name_edit = QLineEdit()
-		self.lib_name_edit.textChanged.connect(self.set_lib_name)
+		self.lib_name_edit.textChanged.connect(self.update_lib_name)
+		self.lib_name_edit.editingFinished.connect(self.set_lib_name)
 		self.control_panel.addWidget(self.lib_name_edit)
 
 		# Поле ввода (редактирования) псевдонима библиотеки
 		self.control_panel.addWidget(QLabel('Псевдоним библиотеки:'))
 		self.lib_alias_edit = QLineEdit()
-		self.lib_alias_edit.textChanged.connect(self.set_lib_alias)
+		self.lib_alias_edit.textChanged.connect(self.update_lib_alias)
+		self.lib_alias_edit.editingFinished.connect(self.set_lib_alias)
 		self.control_panel.addWidget(self.lib_alias_edit)
 
 		self.control_panel.addWidget(create_separator())	# ---
@@ -224,6 +226,8 @@ class User_Libs_Tab(QWidget):
 					self.btn_delete, self.btn_move_up, self.btn_move_down,
 					self.btn_save, self.btn_add_lib, self.btn_remove_lib):
 			btn.setEnabled(enabled)
+		self.lib_name_edit.setEnabled(enabled)
+		self.lib_alias_edit.setEnabled(enabled)
 		self.btn_edit_libs.setEnabled(not enabled)
 		if self.main_window is not None:
 			self.main_window.set_other_tabs_except_enabled(not enabled, self.tab_index)
@@ -242,7 +246,6 @@ class User_Libs_Tab(QWidget):
 		self.update_status()
 		self.update_tree_view()
 		self.update_lib_editor_fields()
-		self.model.populate_model()
 		self.tree_view.expandAll()
 		self.apply_column_widths()
 		self.tree_view.scheduleDelayedItemsLayout()
@@ -256,27 +259,29 @@ class User_Libs_Tab(QWidget):
 		if self.manager:
 			libs_data = self.manager.get_libs_list() 
 			for lib in libs_data:
-				self.lib_selector.addItem(lib.get('name', ''), lib.get('lib'))
+				selector_text = lib.get('alias','__') + ': ' + lib.get('name', '')
+				self.lib_selector.addItem(selector_text, lib.get('lib'))
 		self.lib_selector.blockSignals(False)
 		if self.manager and self.manager.library:
-			if isinstance(self.current_lib_index, int):
-				self.lib_selector.setCurrentIndex(self.current_lib_index)
-			else:	
-				self.lib_selector.setCurrentIndex(0)
+			idx = self.current_lib_index
+			if not isinstance(idx, int) or not (0 <= idx < len(self.manager.library)):
+				idx = 0
+			self.lib_selector.setCurrentIndex(idx)
+			self.current_lib_index = idx
 
 
 	def update_tree_view(self):
 		"""Пересоздаёт модель для текущей библиотеки."""
+		current_lib = None
+
 		if self.manager and self.manager.library:
 			current_lib = self.lib_selector.currentData()
-			if current_lib:
-				self.model.set_lib(current_lib)
-				self.model.units = self.project.units
-			else:
-				self.model.library = None
-				self.model.populate_model()
+
+		if current_lib:
+			self.model.set_lib(current_lib)
+			self.model.units = self.project.units
 		else:
-			self.model.populate_model()
+			self.model.set_lib(None)
 
 
 	def update_lib_editor_fields(self):
@@ -369,27 +374,58 @@ class User_Libs_Tab(QWidget):
 		self.tree_view.viewport().update()
 
 	# ---------------------------- Редактирование библиотеки -------------------------
-	def set_lib_name(self):
+	def update_lib_name(self):
 		"""Обновляет имя текущей библиотеки."""
 		lib: Library = self.lib_selector.currentData()
 		if not lib:
 			return
 		new_name = self.lib_name_edit.text().strip()
 		if new_name and new_name not in self.non_set:
-			lib.name = new_name
 			# Обновляем элемент в комбобоксе
 			idx = self.lib_selector.currentIndex()
-			self.lib_selector.setItemText(idx, new_name)
+			selector_text = f'{lib.alias_key}: {new_name}'
+			self.lib_selector.setItemText(idx, selector_text)
+
+
+	def set_lib_name(self):
+		lib: Library = self.lib_selector.currentData()
+		if not lib:
+			return
+		lib.name = self.lib_name_edit.text().strip()
+
 
 
 	def set_lib_alias(self):
-		"""Обновляет псевдоним текущей библиотеки."""
-		lib = self.lib_selector.currentData()
+		alias = self.lib_alias_edit.text().strip()
+		if ' ' in alias:
+			self.lib_alias_edit.blockSignals(True)
+			alias = alias.replace(' ', '_')
+			self.lib_alias_edit.setText(alias)
+			self.lib_alias_edit.blockSignals(False)
+		
+		lib: Library = self.lib_selector.currentData()
+		
 		if not lib:
 			return
+		
+		lib.alias_key = alias
+
+
+	def update_lib_alias(self):
+		"""Обновляет псевдоним текущей библиотеки."""
+		lib: Library = self.lib_selector.currentData()
+		if not lib:
+			return
+		
 		new_alias = self.lib_alias_edit.text().strip()
+		if ' ' in new_alias: new_alias = new_alias.replace(' ', '_')
+
 		if new_alias and new_alias not in self.non_set:
-			lib.alias_key = new_alias
+			# Обновляем элемент в комбобоксе
+			idx = self.lib_selector.currentIndex()
+			selector_text = f'{new_alias}: {lib.name}'
+			self.lib_selector.setItemText(idx, selector_text)
+		
 
 
 	def update_status(self):
@@ -449,13 +485,11 @@ class User_Libs_Tab(QWidget):
 	def remove_lib(self):
 		"""Удаляет текущую библиотеку с подтверждением."""
 		if not self.manager:
-			print(f'[DEBUG: not self.manager]')
 			return
 		
 		lib: Library = self.lib_selector.currentData()
 
 		if not lib:
-			print(f'[DEBUG: not lib]')
 			return
 		
 		reply = Request.ask(
@@ -740,12 +774,12 @@ class User_Libs_Model(QStandardItemModel):
 
 
 	def populate_model(self):
-		if not isinstance(self.library, Library):
-			self.clear()
-			return
-		
 		self.clear()
 		self.setHorizontalHeaderLabels(self.HEADERS)
+
+		if not isinstance(self.library, Library):
+			return
+		
 
 		for i, group in enumerate(self.library.groups, 1):
 			row_items = [QStandardItem() for _ in range(len(self.HEADERS))]

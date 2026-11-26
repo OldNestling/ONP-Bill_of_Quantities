@@ -1,12 +1,3 @@
-CSS_LINUX_FONT = """ 
-/* ================= Глобальный шрифт для всех виджетов ================= */
-* {
-	font-family: "M PLUS Rounded 1c";
-	font-size: 10pt;
-}
-"""
-
-CSS_SETTING = """
 QLabel a {
 	color: #003D7A;
 	text-decoration: none;
@@ -311,6 +302,77 @@ QCheckBox:disabled {
 QCheckBox:focus {
 	outline: none;
 }
+/* Принудительно светлый индикатор — не наследуем тёмную тему ОС */
+QCheckBox::indicator {
+	width: 16px;
+	height: 16px;
+	border: 1px solid #3a3a3a;
+	border-radius: 3px;
+	background-color: #ffffff;
+}
+QCheckBox::indicator:hover {
+	border-color: #0053a6;
+}
+QCheckBox::indicator:checked {
+	border: 1px solid #45464F;
+	background-color: qradialgradient(
+		cx:0.5, cy:0.5, radius:0.5,
+		fx:0.5, fy:0.5,
+		stop:0.00 #45464F,
+		stop:0.55 #45464F,
+		stop:0.70 #ffffff,
+		stop:1.00 #ffffff
+	);
+}
+QCheckBox::indicator:checked:hover {
+	border-color: #0060c0;
+	background-color: qradialgradient(
+		cx:0.5, cy:0.5, radius:0.5,
+		fx:0.5, fy:0.5,
+		stop:0.00 #0060c0,
+		stop:0.55 #0060c0,
+		stop:0.70 #ffffff,
+		stop:1.00 #ffffff
+	);
+}
+QCheckBox::indicator:indeterminate {
+	background-color: #ffffff;
+	border-color: #0053a6;
+	image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cline x1='4' y1='8' x2='12' y2='8' stroke='%230053a6' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+QCheckBox::indicator:disabled {
+	background-color: #f0f0f0;
+	border-color: #b0b0b0;
+}
+QCheckBox::indicator:checked:disabled {
+	background-color: #a0b8d8;
+	border-color: #a0b8d8;
+	image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpolyline points='3.5,8.5 6.5,11.5 12.5,4.5' fill='none' stroke='%23f0f0f0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ===================== QRadioButton (та же проблема) ===================== */
+QRadioButton {
+	spacing: 8px;
+	color: #1e1e1e;
+}
+QRadioButton::indicator {
+	width: 16px;
+	height: 16px;
+	border: 1px solid #3a3a3a;
+	border-radius: 8px;
+	background-color: #ffffff;
+}
+QRadioButton::indicator:hover {
+	border-color: #0053a6;
+}
+QRadioButton::indicator:checked {
+	background-color: #ffffff;
+	border: 5px solid #0053a6;   /* «точка» получается за счёт толстой границы */
+}
+QRadioButton::indicator:disabled {
+	background-color: #f0f0f0;
+	border-color: #b0b0b0;
+}
 
 /* ================= Принудительный цвет текста (для Linux с тёмной темой) ================= */
 /* QTreeView и QTableWidget: основной текст */
@@ -338,70 +400,3 @@ QTreeView::item:selected, QTableWidget::item:selected {
 	color: #000000;
 	background-color: #E2E7F7;
 }
-"""
-
-def get_css(is_linux: bool):
-	""" Возвращает настройки css-стилей в зависимости от платформы """
-	global CSS_LINUX_FONT, CSS_SETTING
-	if is_linux:
-		return CSS_LINUX_FONT+CSS_SETTING
-	else:
-		return CSS_SETTING
-
-	# пока не удаётся настроить стрелки для числовых полей, временно отключил переопредление
-	#/* ===================== QSpinBox, QDoubleSpinBox ===================== */
-
-	#	QSpinBox, QDoubleSpinBox {
-	#		border: 1px solid #3a3a3a;
-	#		border-radius: 3px;
-	#		padding: 4px;
-	#		background-color: #ffffff;
-	#		color: #000000;
-	#		min-height: 22px;
-	#	}
-	#	QSpinBox:focus, QDoubleSpinBox:focus {
-	#		border: 1px solid #0053a6;
-	#	}
-	#	QSpinBox::up-button, QDoubleSpinBox::up-button {
-	#		subcontrol-origin: border;
-	#		subcontrol-position: top right;
-	#		width: 16px;
-	#		height: 50%;
-	#		background-color: #f0f0f0;
-	#		border-left: 1px solid #3a3a3a;
-	#		border-bottom: 1px solid #3a3a3a;
-	#		border-top-right-radius: 3px;
-	#	}
-	#	QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover {
-	#		background-color: #e0e0e0;
-	#	}
-	#	QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed {
-	#		background-color: #d0d0d0;
-	#	}
-	#	QSpinBox::down-button, QDoubleSpinBox::down-button {
-	#		subcontrol-origin: border;
-	#		subcontrol-position: bottom right;
-	#		width: 16px;
-	#		height: 50%;
-	#		background-color: #f0f0f0;
-	#		border-left: 1px solid #3a3a3a;
-	#		border-top: 1px solid #3a3a3a;
-	#		border-bottom-right-radius: 3px;
-	#	}
-	#	QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
-	#		background-color: #e0e0e0;
-	#	}
-	#	QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {
-	#		background-color: #d0d0d0;
-	#	}
-	#	/* Стрелки через inline SVG (без внешних файлов) */
-	#	QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
-	#		width: 10px;
-	#		height: 10px;
-	#		image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpolygon points='5,2 2,8 8,8' fill='%23333333'/%3E%3C/svg%3E");
-	#	}
-	#	QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
-	#		width: 10px;
-	#		height: 10px;
-	#		image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpolygon points='5,8 2,2 8,2' fill='%23333333'/%3E%3C/svg%3E");
-	#	}

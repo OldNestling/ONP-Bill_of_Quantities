@@ -322,13 +322,14 @@ class Book:
 			self.content = dict(merged)
 
 
-	def get_docs_list(self) -> list[tuple[str, int]]:
+	def get_docs_list(self) -> list[tuple[int, str]]:
 		""" Возвращает список с кортежами с наименованиями документов и их тегами """
 		if not self.content:
 			return []
 		output = []
 		for tag, doc in self.content.items():
-			output.append((doc.name, tag))
+			doc_code = doc.code.lstrip(self.code).lstrip('-')
+			output.append((tag, f'{doc_code}_{doc.name}'))
 		return output
 
 
