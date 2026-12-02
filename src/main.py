@@ -106,8 +106,12 @@ class CustomApplication(QApplication):
 def main():
 	app = CustomApplication(sys.argv)
 
-	# --- Загрузка встроенного шрифта ---
 	if SYSTEM_PLATFORM.startswith('linux'):
+		# --- Исправление имени программы в доке на Ubuntu
+		app.setApplicationName("ONP-BoQ")
+		app.setApplicationDisplayName("ONP: Система ВОР") 
+		
+		# --- Загрузка встроенного шрифта ---
 		font_path = resource_path('UI/resources/fonts/MPLUSRounded1c-Regular.ttf')
 		font_id = QFontDatabase.addApplicationFont(font_path)
 
@@ -130,7 +134,7 @@ def main():
 	
 	app.setStyleSheet(get_css(SYSTEM_PLATFORM.startswith('linux')))
 
-	icon = QIcon(resource_path(r'UI/resources/icons/ONP-BoQ.svg'))
+	icon = QIcon(resource_path(r'UI/resources/icons/ONP-BoQ.jpg'))
 	app.setWindowIcon(icon)
 	window = Project_Window()
 	window.setWindowIcon(icon)

@@ -19,11 +19,11 @@ from PyQt6.QtWidgets import (
 	QTableWidgetItem, QHeaderView, QDialog, QFileDialog,
 	)
 from PyQt6.QtCore import Qt
-from ..ui_utilities import Switch, IntDelegate
+from ..ui_utilities import IntDelegate
+from ..support.widgets import Switch
 from ..resources.icons import Icons
 from Core.Project import Project
 from ..support.libs_import import ProjectDataImporter
-
 
 # ---------------------------------------------------------------------------------------
 # ================================ ВКЛАДКА: НАСТРОЙКИ ===================================

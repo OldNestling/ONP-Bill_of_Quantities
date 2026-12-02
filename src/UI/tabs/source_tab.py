@@ -19,10 +19,10 @@ from PyQt6.QtWidgets import (
 	QPlainTextEdit, QMessageBox, QTableWidget, QTableWidgetItem,
 	QHeaderView, QComboBox, QSpinBox, QDialogButtonBox, QMenu, QApplication)
 from PyQt6.QtCore import Qt
-from ..ui_utilities import TableWithNotes, create_ok_cancel_buttons, Switch, create_separator
+from ..ui_utilities import TableWithNotes, create_ok_cancel_buttons, create_separator
+from ..support.widgets import Switch
 from ..resources.icons import Icons
 from Core.Sources import Sources_Manager, Source
-
 
 
 class Sources_Tab(QWidget):

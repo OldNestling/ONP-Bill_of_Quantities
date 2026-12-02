@@ -23,9 +23,8 @@ from PyQt6.QtCore import Qt, QLocale
 from PyQt6.QtGui import QColor
 from Core.Soils import Soil, Gesn1, Gesn4, Gesn5, Soils_Manager
 from Core.Utilities import text_after, text_before, convert_value
-from ..ui_utilities import (
-	TableWithNotes, create_ok_cancel_buttons, Switch, Request, create_separator
-)
+from ..ui_utilities import TableWithNotes, create_ok_cancel_buttons, Request, create_separator
+from ..support.widgets import Switch
 from ..resources.icons import Icons
 
 class Soils_Tab(QWidget):

@@ -43,6 +43,7 @@ from .support.project_window_support import (
 )
 from .support.export_dialog import ExportManager
 from .support.import_dialog import ImportManager
+from .support.widgets import SegmentedProgressBar
 
 
 class Project_Window(QWidget):
@@ -623,8 +624,14 @@ class MainProjectTab(QWidget):
 		work_with_BoQ_subbox.addWidget(label_BoQ_logs)
 		work_with_BoQ_subbox.addWidget(self.table_BoQ_logs)
 
+		self.progress_bar = SegmentedProgressBar(height=6, gap=0)
+		
+		files_layout = QVBoxLayout()
+		files_layout.addWidget(self.progress_bar)
+		files_layout.addWidget(self.project_BoQs_table)
+
 		project_BoQs_box = QHBoxLayout()
-		project_BoQs_box.addWidget(self.project_BoQs_table)
+		project_BoQs_box.addLayout(files_layout)
 		project_BoQs_box.addLayout(work_with_BoQ_subbox)
 
 		project_BoQs_group = QGroupBox(' Ведомости ')
@@ -694,10 +701,49 @@ class MainProjectTab(QWidget):
 
 
 	# --------------------------- Работа с разделами ВОР --------------------------------
+	def update_progress_bar(self):
+		colors = ('#68be5d', '#7b92df', '#f05353')
+
+		if not self.project_BoQs_table.rowCount():
+			self.progress_bar.setSegments(
+				(0,0,100),
+				colors
+			)
+			self.progress_bar.setToolTip('Нет данных')
+			return
+		
+		total_corrected_pos = self.project_BoQs_table.total_corrected_pos
+		total_calculated_pos= self.project_BoQs_table.total_calculated_pos
+		total_pos = self.project_BoQs_table.total_pos
+
+
+		if total_corrected_pos > total_calculated_pos:
+			seg1 = total_calculated_pos
+			seg2 = total_corrected_pos - total_calculated_pos
+		else:	#  равны 
+			seg1 = total_calculated_pos
+			seg2 = 0
+
+		seg3 = total_pos - seg1 - seg2
+		
+		self.progress_bar.setSegments(
+			(seg1, seg2, seg3),
+			colors
+		)
+
+		perc = lambda x: f'{round(x / total_pos *100, 2)}%' if total_pos else '0%'
+		cor_text = f'Корректно: {total_corrected_pos} / {total_pos} ({perc(total_corrected_pos)})'
+		calc_text = f'Осмечено: {total_calculated_pos} / {total_pos} ({perc(total_calculated_pos)})'
+		tooltip = cor_text + '\n' + calc_text
+		
+		self.progress_bar.setToolTip(tooltip)
+
+
 	def reload_BoQs_table(self):
 		if self.project is None:
 			return
 		self.project_BoQs_table.update_table(self.project.BoQs)
+		self.update_progress_bar()
 		self.update_logs_table()
 
 

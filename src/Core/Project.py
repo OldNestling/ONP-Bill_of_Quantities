@@ -709,6 +709,7 @@ class File_BoQ:
 		self.composer_position = ''
 		self.date = ''
 		self.status: int[0|1|2] = 0
+		self.readiness: tuple[int, int, int, float, float] = (0, 0, 0, 0.0, 0.0) 
 		self.local_estimate = ''
 		self.log_list = {}
 		self.note = ''
@@ -743,18 +744,20 @@ class File_BoQ:
 		self.is_locked = True if active_user else False
 		self.active_user = active_user	
 		try:
-			content = data.get('metadata')
-			self.num = content.get('Num', '')
-			self.object_name = content.get('ObjectName', '')
-			sig =  content.get('Signatures',{})
+			meta: dict = data.get('metadata', {})
+			self.num = meta.get('Num', '')
+			self.object_name = meta.get('ObjectName', '')
+			sig =  meta.get('Signatures',{})
 			self.composer = sig.get('Composer','')
 			self.composer_position = sig.get('Composer_Position','')
-			self.date = content.get('Date', self.project.now.strftime("%d.%m.%Y"))
+			self.date = meta.get('Date', self.project.now.strftime("%d.%m.%Y"))
 
 			# для совместимости со старыми файлами
-			status_done = content.get('Status_Done')
+			status_done = meta.get('Status_Done')
+			
 			if status_done is None:
-				self.status = content.get('Status', 0)
+				status = meta.get('Status', 0)
+				self.status = status if isinstance(status, int) else 0
 			elif isinstance(status_done, bool):
 				self.status = 2 if status_done else 0
 			elif isinstance(status_done, int) and status_done in (0, 1, 2):
@@ -762,9 +765,19 @@ class File_BoQ:
 			else:
 				self.status = 0
 
-			self.local_estimate = content.get('local_estimate','')
-			self.log_list = content.get('log_list',{})
-			self.note = content.get('note', '')
+			readiness = meta.get('Readiness')
+			if readiness is None:
+				self.readiness = (0, 0, 0,
+				    100.0 if self.status == 1 else 0.0,
+					100.0 if self.status == 2 else 0.0)
+			elif isinstance(readiness, (list, tuple)) and len(readiness) == 5:
+				self.readiness = readiness
+			else:
+				pass	# уже установлено при инициации экземпляра
+
+			self.local_estimate = meta.get('local_estimate','')
+			self.log_list = meta.get('log_list',{})
+			self.note = meta.get('note', '')
 		except (JSONDecodeError, PermissionError, ValueError, AttributeError) as e:
 			text = f"[File_BoQ: _load_metadata] {self.path.name}: {e}" 
 			self.is_was_error = True

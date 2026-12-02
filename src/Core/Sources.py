@@ -275,7 +275,7 @@ class Source:
 		self.advanced_coating = advanced_coating				# Усоверш. тип покрытия
 		self.transitional_coating = transitional_coating		# Переходный тип покрытия
 		self.ground_coating = ground_coating					# Грунтовый тип покрытия
-		self.tonnage = tonnage									# Тоннаж перевозки (по умолччанию 15)
+		self.tonnage = tonnage									# Тоннаж перевозки (по умолчанию 15)
 		self.transport = transport								# Техника, осуществляющая перевозку
 		self.work_text = work_text								# Замещение текста работы при необходимости
 		self.text_after_work = text_after_work					# Добавочный текст
@@ -346,7 +346,7 @@ class Source:
 			couting_text_list = []
 			
 			if self.advanced_coating > 0:
-				advanced_coating_text =  f'до {self.advanced_coating} км по дорогам с усоврешенствованным покрытием'
+				advanced_coating_text =  f'до {self.advanced_coating} км по дорогам с усовершенствованным покрытием'
 				couting_text_list.append(advanced_coating_text)
 			
 			if 	self.transitional_coating > 0:

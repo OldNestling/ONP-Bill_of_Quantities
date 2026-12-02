@@ -14,72 +14,17 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QMenu, QTreeView, QDialog, 
+from PyQt6.QtWidgets import (QVBoxLayout, QLabel, QMenu, QTreeView, QDialog, 
 							 QTextEdit, QLineEdit, QDialogButtonBox, QStyledItemDelegate, 
 							 QPlainTextEdit, QTableWidget, QFrame, QStyle, QMessageBox)
 from PyQt6.QtCore import Qt, pyqtSignal, QSize, QPoint, QModelIndex, QThread
-from PyQt6.QtGui import QPainter, QColor, QBrush, QTextDocument, QFont, QPen, QIntValidator
+from PyQt6.QtGui import QPainter, QColor, QTextDocument, QFont, QPen, QIntValidator
 
 import re
 import orjson
 from urllib import request as  url_request, error as url_error
 from Templates.About import PROGRAM_VERSION, GITHUB
 
-class Switch(QWidget):
-	"""Кастомный переключатель (слайдер)"""
-	toggled = pyqtSignal(bool)  # сигнал, испускаемый при изменении состояния
-
-	def __init__(self, parent=None, checked=False):
-		super().__init__(parent)
-		self.setFixedSize(30, 15)		  # фиксированный размер
-		self._checked = checked			 # начальное состояние
-		self.setCursor(Qt.CursorShape.PointingHandCursor)  # курсор-рука
-
-	def paintEvent(self, event):
-		"""Отрисовка переключателя"""
-		painter = QPainter(self)
-		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-		# Цвет фона в зависимости от состояния
-		if self._checked:
-			bg_color = QColor(76, 175, 80)   # зелёный (включено)
-		else:
-			bg_color = QColor(204, 204, 204)  # серый (выключено)
-
-		# Рисуем закруглённый фон
-		painter.setBrush(QBrush(bg_color))
-		painter.setPen(Qt.PenStyle.NoPen)
-		painter.drawRoundedRect(0, 0, self.width(), self.height(),
-								self.height() / 2, self.height() / 2)
-
-		# Рисуем круглый ползунок (белый кружок)
-		margin = 2
-		if self._checked:
-			# Включён – ползунок справа
-			x = self.width() - self.height() + margin
-		else:
-			# Выключен – ползунок слева
-			x = margin
-		y = margin
-		circle_size = self.height() - 2 * margin
-		painter.setBrush(QBrush(QColor(255, 255, 255)))
-		painter.drawEllipse(x, y, circle_size, circle_size)
-
-	def mousePressEvent(self, event):
-		"""Обработка клика – переключение состояния"""
-		self._checked = not self._checked
-		self.update()					   # перерисовать
-		self.toggled.emit(self._checked)	# испустить сигнал
-
-	def isChecked(self):
-		"""Возвращает текущее состояние"""
-		return self._checked
-
-	def setChecked(self, checked):
-		"""Устанавливает состояние программно"""
-		if self._checked != checked:
-			self._checked = checked
-			self.update()
 
 class WordWrapDelegate(QStyledItemDelegate):
 	"""Делегат для отображения текста с переносом и автоматической высотой строк."""

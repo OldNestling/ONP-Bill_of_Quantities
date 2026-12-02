@@ -16,7 +16,6 @@
 
 import copy, math
 from pathlib import Path
-import orjson
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -84,25 +83,57 @@ class BoQ_manager:
 	def __str__(self):
 		text_1 = f'{self.num}: «{self.object_name}» от {self.date}'
 		text_2 = f'[{self.signatures.get("Composer")} | {self.signatures.get("Composer_Position")}]'
-		text_3 = 'готово' if self.status else 'не готово'
+		status = self.status[0]
+		if status == 0:
+			text_3 = 'не готово'
+		elif status == 1:
+			text_3 = 'не осмечено'
+		else:
+			text_3 = 'готово'
 		return f'{text_1}\n{text_2}\n{text_3}'
 
 
 	@property
-	def status(self) -> bool:
-		""" Проверяет и возвращает готовность ведомости """
+	def status(self) -> tuple[int, int, int, int, float, float]:
+		""" Проверяет и возвращает готовность ведомости в виде кортежа:
+			1. глобальный статус ведомости (не готово, не осмечено, готово)
+			2. кол-во готовых строк к осмечиванию
+			3. кол-во осмеченных строк
+			4. всего строк (работы и ресурсы)
+			5. отношение 2 к 4
+			6. отношение 3 к 4
+		"""
 		if not self.sections:
-			return 0
+			return (0, 0, 0, 0.0)
+		
 		all_status_codes = set()
+		is_corrected_count, is_calculated_count, total_pos_count = 0, 0, 0
+
 		for section in self.sections:
-			all_status_codes.update(section.status)
-		if 0 in all_status_codes:
-			result = 0
-		elif 1 in all_status_codes:
-			result = 1
+			status = section.status
+			section_status, contribution = status[0], status[1:] 
+			
+			all_status_codes.update(section_status)
+			is_corrected_count += contribution[0]
+			is_calculated_count += contribution[1]
+			total_pos_count += contribution[2]
+
+		if total_pos_count == 0:
+			correct_perc, calc_perc = 0.0, 0.0
 		else:
-			result = 2
-		return result
+			percent = lambda x: round(x / total_pos_count * 100, 2) 
+			correct_perc = percent(is_corrected_count)
+			calc_perc =  percent(is_calculated_count)
+
+		if 0 in all_status_codes:
+			status_result = 0
+		elif 1 in all_status_codes:
+			status_result = 1
+		else:
+			status_result = 2
+
+		return (status_result, is_corrected_count, is_calculated_count,
+		        total_pos_count, correct_perc, calc_perc)
 	
 	
 	@property
@@ -211,6 +242,8 @@ class BoQ_manager:
 
 
 	def serialization(self) -> dict:
+		status = self.status
+
 		metadata = {
 			'ObjectName': self.object_name,
 			'Num': self.num,
@@ -221,7 +254,8 @@ class BoQ_manager:
 				'Composer_Position': self.signatures.get('Composer_Position', '')
 			},
 			'Verifier': self.verifier,
-			'Status': self.status,
+			'Status': status[0],
+			'Readiness': status[1:],
 			'log_list': self.log_list,	# список со словарями. Должен корректно обработаться сам
 			'note': self.note
 		}

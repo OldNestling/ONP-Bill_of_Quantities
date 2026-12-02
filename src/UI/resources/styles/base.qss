@@ -374,6 +374,17 @@ QRadioButton::indicator:disabled {
 	border-color: #b0b0b0;
 }
 
+/* ============================== QProgressBar ================================ */
+QProgressBar {
+	background-color: #45464F;
+	border: none;
+	border-radius: 3px;
+}
+QProgressBar::chunk {
+	background-color: #4CAF50;
+	border-radius: 3px;
+}
+
 /* ================= Принудительный цвет текста (для Linux с тёмной темой) ================= */
 /* QTreeView и QTableWidget: основной текст */
 QTreeView, QTableWidget {

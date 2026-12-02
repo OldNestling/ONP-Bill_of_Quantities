@@ -41,6 +41,7 @@ from Templates.About import (
 
 from ..ui_utilities import create_separator
 from ..resources.icons import Icons
+from ..support.widgets import SegmentedProgressBar
 
 
 
@@ -158,17 +159,32 @@ class BoQs_TableWidget(QTableWidget):
 	"""
 	Таблица для отображения списка разделов.
 	"""
+	
+	BAR_COLORS = ('#68be5d', '#7b92df', '#f05353')
+	
+	HEADERS = ("Номер\nВОР", "Наименование", "Статус", 
+		"Исполнитель", "Должность", "Дата\nизменения",
+		"Доступность", "№ ЛСР", "Файл")
+
+	STATUS_TEXT_COLORS = {
+		0: QColor('#C22222'), 
+		1: QColor("#0B64C9"), 
+		2: QColor('#38A14f')
+	}
+	
 	def __init__(self, parent=None, main_tab=None):
 		super().__init__(parent)
+		self.total_corrected_pos: int = 0
+		self.total_calculated_pos: int = 0
+		self.total_pos: int = 0
+		self.files: tuple[File_BoQ] = ()
+		self.status_view_mode: int[0|1|2] = 0
+		
 		self.main_tab: MainProjectTab = main_tab
-		self.setColumnCount(9)
-		self.setHorizontalHeaderLabels([
-			"Номер ВОР", "Наименование", "Статус",
-			"Исполнитель", "Должность", "Последняя Дата",
-			"Доступность", "№ ЛСР", "Файл"])
-		self.files = []
+		self.setColumnCount(len(self.HEADERS))
+		self.setHorizontalHeaderLabels(self.HEADERS)
 		for i in range(self.columnCount()):
-			self.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
+			self.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
 		self.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
 		self.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
 		self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -177,32 +193,119 @@ class BoQs_TableWidget(QTableWidget):
 		self.setItemDelegateForColumn(2, self.color_delegate)
 		self.setItemDelegateForColumn(6, self.color_delegate)
 
+ 
+	@staticmethod
+	def _get_segments_size(is_cor_count, is_calc_count, total_count) -> tuple[int, int, int]:
+		""" Вычисляет размеры сегментов для статус бара """
+		if is_cor_count > is_calc_count:
+			seg1 = is_calc_count
+			seg2 = is_cor_count - is_calc_count
+		else:	#  равны 
+			seg1 = is_calc_count
+			seg2 = 0
 
-	def update_table(self, list_BoQs):
+		seg3 = total_count - seg1 - seg2
+		return seg1, seg2, seg3
+	
+
+	def _set_status_widget(
+		self, row: int, obj: File_BoQ,
+		is_append_count = False,
+	) -> bool:
+		"""
+		Устанавливает в колонку статуса соответствующий виджет для переданной строки файла
+		### Args:
+			:row: текущая обрабатываемая строка таблицы
+			:obj: текущий обрабатываемый файл таблицы
+			:is_append_count: добавлять значения подсчётов позиций к глобальным счётчикам
+		### Return:
+			`bool` флаг для ресайза колонки
+		"""
+		if obj.status == 2:
+			status = "Готово"
+		elif obj.status == 1:
+			status = 'Не осмечено'
+		else:
+			status = "Не готово"
+
+		# Глобальные счётчики — независимо от режима отображения колонки.
+		# Глобальный бар должен собираться и в текстовом режиме тоже.
+		has_readiness = any(obj.readiness[:3])
+		if is_append_count and has_readiness:
+			is_cor_count, is_calc_count, total_count = obj.readiness[:3]
+			self.total_corrected_pos += is_cor_count
+			self.total_calculated_pos += is_calc_count
+			self.total_pos += total_count
+		
+		if self.status_view_mode == 0 or not has_readiness:
+			# Убираем возможный старый виджет
+			if self.cellWidget(row, 2) is not None:
+				self.removeCellWidget(row, 2)
+
+			# Если простой режим или старый файл. 
+			# Выводим статус как текст.	
+			status_item = QTableWidgetItem(status)
+			status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+			status_item.setData(
+				Qt.ItemDataRole.UserRole,
+				self.STATUS_TEXT_COLORS.get(obj.status , '#C22222')
+			)
+			self.setItem(row, 2, status_item)
+			return False
+		else:
+			# статус бар с более детальной информации
+			is_cor_count, is_calc_count, total_count = obj.readiness[:3]
+			corrected_pct, calculated_pct = obj.readiness[3:]
+
+			readiness = (
+				f'Статус: <b>{status}</b>\n'\
+				f'\tКорректно: {is_cor_count}/{total_count} ({corrected_pct}%)\n'\
+				f'\tОсмечено: {is_calc_count}/{total_count} ({calculated_pct}%)'		
+			)
+			segs = self._get_segments_size(is_cor_count, is_calc_count, total_count)				
+
+			bar = SegmentedProgressBar(height=10, gap=0)
+			bar.setShowLabels(True)
+			# режим 1 — сырые значения, режим 2 — проценты
+			if self.status_view_mode == 2:
+				bar.setLabelMode(bar.MODE_PERCENT)
+			else:
+				bar.setLabelMode(bar.MODE_VALUE)
+
+			bar.setSegments(segs, self.BAR_COLORS)
+			bar.setToolTip(readiness)
+
+			# Контейнер нужен, чтобы выровнять бар по центру ячейки по вертикали:
+			# setCellWidget() сам по себе растягивает виджет на всю высоту
+			container = QWidget()
+			layout = QHBoxLayout(container)
+			layout.setContentsMargins(0, 0, 0, 0)
+			layout.setSpacing(0)
+			layout.addWidget(bar, alignment=Qt.AlignmentFlag.AlignVCenter)
+			self.setCellWidget(row, 2, container)
+			return True
+
+
+	def update_table(self, list_BoQs: tuple[File_BoQ]):
 		self.files = list_BoQs
 		self.setRowCount(len(list_BoQs))
+		
+		# сумма всех процентов готовности
+		self.total_corrected_pos = 0
+		self.total_calculated_pos = 0
+		self.total_pos = 0
+
+		is_was_progress_bar = False
+
 		for row, obj in enumerate(list_BoQs):
 			obj: File_BoQ
 			self.setItem(row, 0, QTableWidgetItem(obj.num))
 			self.setItem(row, 1, QTableWidgetItem(obj.object_name))
 
-			if obj.status == 2:
-				status = "Готово"
-			elif obj.status == 1:
-				status = 'Не осмечено'
-			else:
-				status = "Не готово"
+			is_bar = self._set_status_widget(row, obj, is_append_count=True)
+			if is_was_progress_bar is False:
+				is_was_progress_bar = is_bar
 			
-			STATUS_COLORS = {
-				0: QColor('#C22222'), 
-				1: QColor("#0B64C9"), 
-				2: QColor('#38A14f')
-			}
-
-			status_item = QTableWidgetItem(status)
-			status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-			status_item.setData(Qt.ItemDataRole.UserRole, STATUS_COLORS.get(obj.status))
-			self.setItem(row, 2, status_item)
 			self.setItem(row, 3, QTableWidgetItem(obj.composer))
 			self.setItem(row, 4, QTableWidgetItem(obj.composer_position))
 			self.setItem(row, 5, QTableWidgetItem(obj.date))
@@ -220,14 +323,57 @@ class BoQs_TableWidget(QTableWidget):
 			self.setItem(row, 6, access_item)
 			self.setItem(row, 7, QTableWidgetItem(obj.local_estimate))
 			self.setItem(row, 8, QTableWidgetItem(obj.path.name))
+			
+		self.resizeColumnsToContents()
 
+		if is_was_progress_bar:
+			self.setColumnWidth(2, 300)
+
+
+	def setStatusWidgetMode(self, mode: int[0|1|2]):
+		"""
+		Устанавливает во 2 колонке таблице в соответствии с выбор режима
+		mode:
+		 - 0 — простые текстовые статусы;
+		 - 1 — прогресс-бар с лейблом количества позиций;
+		 - 2 — прогресс-бар с лейблом процента готовности.
+		"""
+		if not self.files:
+			return
+
+		if self.status_view_mode == mode:
+			return
+
+		last_mode, self.status_view_mode = self.status_view_mode, mode
+			
+		bar_modes = (1,2)
+		is_was_status_bar = False
+		for row, file in enumerate(self.files):
+			if last_mode in bar_modes and mode in bar_modes: # просто обновляем лейблы
+				container = self.cellWidget(row, 2)
+				widget = container.findChild(SegmentedProgressBar) if container else None
+				if widget is not None:
+					widget.toggleLabelMode()		
+				continue
+
+			is_bar = self._set_status_widget(row, file)
+			if is_was_status_bar is False:
+				is_was_status_bar = is_bar
+
+		if last_mode in bar_modes and mode == 0:
+			# только если произошло переключение с текста на прогресс-бар 
+			self.resizeColumnToContents(2)
+		elif last_mode in bar_modes and mode in bar_modes:
+			return	# уже ранее отресайзили, сохраняем пользовательские изменения
+		else:
+			self.setColumnWidth(2, 300)
+	
  
 	def on_table_context_menu(self, pos):
 		# Получаем позицию и индекс ячейки
 		index = self.indexAt(pos)
 		if not index.isValid():
 			return
-		row = index.row()
 		# Проверяем, что есть выделенные строки
 		if self.rowCount() == 0:
 			return
@@ -259,6 +405,14 @@ class BoQs_TableWidget(QTableWidget):
 
 		action_reload = menu.addAction("Обновить список")
 		action_reload.triggered.connect(self.main_tab.reload_BoQs_table)
+
+		action_toggle_status_mode_menu = menu.addMenu('Переключить отображение статуса...')
+		action_toggle_status_mode0 = action_toggle_status_mode_menu.addAction('Простой режим')
+		action_toggle_status_mode0.triggered.connect(lambda: self.setStatusWidgetMode(0)) 
+		action_toggle_status_mode1 = action_toggle_status_mode_menu.addAction('Прогресс-бар (кол-во)')
+		action_toggle_status_mode1.triggered.connect(lambda: self.setStatusWidgetMode(1)) 
+		action_toggle_status_mode2 = action_toggle_status_mode_menu.addAction('Прогресс-бар (%)')
+		action_toggle_status_mode2.triggered.connect(lambda: self.setStatusWidgetMode(2)) 
 
 		# Показываем меню в позиции курсора
 		menu.exec(self.viewport().mapToGlobal(pos))		

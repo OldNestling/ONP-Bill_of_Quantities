@@ -47,26 +47,40 @@ class Section:
 		self.works: list[Work] = works if works is not None else list()	# Позиции раздела
 		self.manager: BoQ_manager = manager
 		self._local_comment: str | None = None
+
  
 	@property
-	def status(self) -> bool:
-		""" Отслеживает готовность позиций и подпозиций в разделе"""
+	def status(self) -> tuple[set[0,1,2], int, int, int]:
+		""" Отслеживает готовность позиций и подпозиций в разделе, собирает статистику """
 		if not self.works:
-			return {0}
-		report = set()
+			return {0}, 0, 0
+
+		status_report = set()
+		is_corrected_count, is_calculated_count, total_pos_count = 0, 0, 0
+
 		for work in self.works:
-			report.update(work.status)
-		return report
+			status = work.status
+			works_status_report, contribution = status[0], status[1:]
+
+			status_report.update(works_status_report)
+			is_corrected_count += contribution[0]
+			is_calculated_count += contribution[1]
+			total_pos_count += contribution[2]
+			
+		return status_report, is_corrected_count, is_calculated_count, total_pos_count
+	
 	
 	def __str__(self):
 		status = 'готово' if self.status else 'не готово'
 		return f'{self.name} - содержит {len(self.works)} позиции(ий), статус: {status}'
+
 
 	@property
 	def name(self):
 		if self.manager is None:
 			return self.raw_name
 		return f'Раздел {self.address+1}. {self.raw_name}'
+
 	
 	@name.setter
 	def name(self, value):
@@ -103,9 +117,11 @@ class Section:
 		except ValueError:
 			return None
 
+
 	@property
 	def format_address(self):
 		return f'Р{self.address+1}'
+
 
 	def restore_addresses(self, start = None):
 		""" 
@@ -124,7 +140,8 @@ class Section:
 			work: Work
 			work.address = (sec_idx, work_idx, None)
 			work.restore_resources_addresses()
-	
+
+
 	def shift_references(self, delta_section: int, delta_work: int, delta_resource: int):
 		for work in self.works:
 			work: Work
@@ -209,6 +226,7 @@ class Section:
 		data['works'] = ser_works
 		return data
 
+
 	@classmethod
 	def deserialization(cls, data: dict, manager: BoQ_manager, index: int, data_scheme: int):
 		""" Преобразует JSON-объект в объекты проекта (Section, Work, Resource, Link, Style_Manager) """
@@ -232,6 +250,7 @@ class Section:
 		section.works = works_objs
 			
 		return section
+
 
 
 class Link:
@@ -473,14 +492,14 @@ class PositionLine(ABC):
 	
 
 	@property
-	def status(self) -> int[0|1|2]:
-		""" Возвращает код отчёта о готовности позиции """
+	def status(self) -> tuple[0|1|2, 1|0, 1|0, 1]:
+		""" Возвращает кортеж отчёта о готовности позиции для подсчёта статистики """
 		if  self.status_calculated:
-			return 2
+			return 2, 1, 1, 1
 		elif self.status_correct:
-			return 1
+			return 1, 1, 0, 1
 		else:
-			return 0
+			return 0, 0, 0, 1
 	
 	def reset_status(self):
 		self.status_correct = False
@@ -1431,12 +1450,33 @@ class Work(PositionLine):
 	# --------------------------------- Прочее ------------------------------------------
 
 	@property
-	def status(self) -> set[0|1|2]:
-		"""Возвращает множество с кодами готовности самой позиции и дочерних"""
-		report = {super().status}
+	def status(self) -> tuple[set[0,1,2], int, int]:
+		"""
+		Возвращает кортеж со множеством кодов готовности самой позиции и дочерних
+		элементов, статистику по позициям
+		"""
+		status_report = set()
+		is_corrected_count, is_calculated_count, total_pos_count  = 0, 0, 0
+		
+		self_status = super().status
+		self_code, self_contribution = self_status[0], self_status[1:]
+
+		status_report.add(self_code)
+		is_corrected_count += self_contribution[0]
+		is_calculated_count += self_contribution[1]
+		total_pos_count += self_contribution[2]
+
 		for resource in self.resources:
-			report.add(resource.status)
-		return report
+			res_status = resource.status
+			res_code, res_contribution = res_status[0], res_status[1:]
+		
+			status_report.add(res_code)
+			is_corrected_count += res_contribution[0]
+			is_calculated_count += res_contribution[1]
+			total_pos_count += res_contribution[2]
+
+		return status_report, is_corrected_count, is_calculated_count, total_pos_count
+
 
 	def prepare_to_remove(self):
 		""" Сбрасывает связи у ценообразующих ресурсов, после у себя """
