@@ -228,7 +228,7 @@ class Section:
 
 
 	@classmethod
-	def deserialization(cls, data: dict, manager: BoQ_manager, index: int, data_scheme: int):
+	def deserialization(cls, data: dict, manager: BoQ_manager, index: int, data_scheme: int = 2):
 		""" Преобразует JSON-объект в объекты проекта (Section, Work, Resource, Link, Style_Manager) """
 		if data is None:
 			return cls(manager)
@@ -1321,7 +1321,7 @@ class PositionLine(ABC):
 	def deserialization(
 		cls, manager: BoQ_manager,
 		data: dict, address = [None, None, None],
-		data_scheme = 1
+		data_scheme = 2
 	) -> Work | Resource:
 		obj = cls(manager, address)
 		if not data:
@@ -1348,7 +1348,9 @@ class PositionLine(ABC):
 
 		# получаем данные с учетом версии читаемого файла сохранения,
 		# ранее имена и архитектура были выбраны неудачно 
-		if data_scheme > 1:
+		has_new_schema = ('name_hash' in data) or ('comment_hash' in data)
+
+		if data_scheme > 1 or has_new_schema:
 			obj.name_cache = data.get('name_cache')
 			obj._name_hash = data.get('name_hash')
 			obj.quantity_formula_cache = data.get('quantity_formula_cache')

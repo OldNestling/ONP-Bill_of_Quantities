@@ -275,14 +275,14 @@ class BoQ_manager:
 		}
 
 		result = {
-			'data_scheme': 1,	# На будущее для валидации устаревшей схемы данных
+			'data_scheme': 2,
 			'metadata': metadata,
 			'data': data
 		}
 		return result
 
 
-	def deserialization(self, data: dict | None = None, data_scheme = 1):
+	def deserialization(self, data: dict | None = None, data_scheme = 2):
 		if data is None or self.project is None:
 			return
 		metadata = data.get('metadata')
