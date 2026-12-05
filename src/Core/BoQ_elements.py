@@ -53,7 +53,7 @@ class Section:
 	def status(self) -> tuple[set[0,1,2], int, int, int]:
 		""" Отслеживает готовность позиций и подпозиций в разделе, собирает статистику """
 		if not self.works:
-			return {0}, 0, 0
+			return {0}, 0, 0, 0
 
 		status_report = set()
 		is_corrected_count, is_calculated_count, total_pos_count = 0, 0, 0
@@ -1452,7 +1452,7 @@ class Work(PositionLine):
 	# --------------------------------- Прочее ------------------------------------------
 
 	@property
-	def status(self) -> tuple[set[0,1,2], int, int]:
+	def status(self) -> tuple[set[0,1,2], int, int, int]:
 		"""
 		Возвращает кортеж со множеством кодов готовности самой позиции и дочерних
 		элементов, статистику по позициям
