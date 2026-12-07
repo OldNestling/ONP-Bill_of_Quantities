@@ -16,7 +16,7 @@
 
 # Данные для вывода информации о программе
 PROGRAM_NAME = 'ONP: Система ВОР'
-PROGRAM_VERSION = '1.0.4.4 (от 2026.12.04)'
+PROGRAM_VERSION = '1.0.4.5 (от 2026.12.07)'
 COPYRIGHT = "Copyright © 2026 OldNestling"
 
 # папка с настройками по пути С:\Users\User\AppData\Roaming\

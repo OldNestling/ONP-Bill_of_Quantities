@@ -386,7 +386,9 @@ class BoQ_manager:
 	
 
 	def calculate_pos_nums(self):
-		""" Создаёт порядковые номера для позиций """
+		""" Создаёт порядковые номера для позиций
+		TODO сделать общую функцию для адресов и номеров позиций
+		"""
 		if not self.sections:
 			return
 		pos_num = 1
@@ -604,7 +606,7 @@ class BoQ_manager:
 			collection: Section | Work | Resource  = None, 
 			start: int | None = None
 	):
-		""" 
+		""" TODO сделать общую функцию для адресов и номеров позиций
 		Перестраивает адреса и вызывает корректировку ссылоки у объектов при
 		 при изменении порядка в коллекциях
 		### Args:
@@ -847,6 +849,7 @@ class BoQ_manager:
 				section.works.insert(index_work, obj)
 			self.restore_addresses_in_collection(section, index_work)
 			self.calculate_pos_nums()
+			obj.update_cache_fields()
 		elif isinstance(obj, Resource):
 			work: Work = self.get_object((index_section, index_work, None))
 			if not work:
@@ -860,6 +863,7 @@ class BoQ_manager:
 				work.resources.insert(index_resource, obj)
 			self.restore_addresses_in_collection(work, index_resource)
 			self.recalculate_resources_nums(work)
+			obj.update_cache_fields()
 		
 
 	def add_excavation(self, data: dict, indexes: tuple):
@@ -904,6 +908,7 @@ class BoQ_manager:
 		work.unit = 'cubic_meter'
 		work.raw_quantity_formula = quantity
 		work.raw_comment = f'={comment}'
+		self.add_filled_object(work)
 
 		if transportation:
 			resource = Resource(self, (new_address[0], new_address[1], 0))
@@ -921,16 +926,11 @@ class BoQ_manager:
 			resource.unit = 'ton'
 			resource.raw_quantity_formula = f'={work.format_address}*@ВГ.{soil_key}.Y'
 			resource.raw_comment = f'=γ= @ВГ.{soil_key}.Y т/м³'
-			work.resources.append(resource)
+			if work.dependents is None: work.dependents = set()
 			work.dependents.add(resource)
+			self.add_filled_object(resource)
 		
-		if section.works:
-			section.works.insert(new_address[1], work)
-		else:
-			section.works.append(work)
-
-		self.restore_addresses_in_collection(section, new_address[1])
-		self.calculate_pos_nums()
+		self.is_modified = True
 
 
 	def add_drilling_piles(self, data: dict, indexes: tuple):
@@ -991,6 +991,7 @@ class BoQ_manager:
 		work.unit = 'cubic_meter_soil'
 		work.raw_quantity_formula = formula
 		work.raw_comment = note1
+		self.add_filled_object(work)
 
 		resource = Resource(self, (new_address[0], new_address[1], 0))
 
@@ -998,10 +999,9 @@ class BoQ_manager:
 		resource.unit = 'cubic_meter_material'
 		resource.raw_quantity_formula = formula
 		resource.raw_comment = note2
-		work.resources.append(resource)
-		work.dependents.add(resource)
 
-		self.add_filled_object(work)
+		self.add_filled_object(resource)
+
 		self.is_modified = True
 
 
@@ -1034,8 +1034,9 @@ class BoQ_manager:
 			self.add_filled_object(new_resource)
 			new_resource.name = f'=@{sub_el.alias_resource}'
 			new_resource.unit = sub_el.raw_resource_unit
-			new_resource.raw_quantity_formula = f'=@{work.format_address}*{sub_el.alias_factor}'
+			new_resource.raw_quantity_formula = f'={work.format_address}*@{sub_el.alias_factor}'
 			new_resource.raw_comment = f'=@{sub_el.alias_note2}'
+			if work.dependents is None: work.dependents = set()
 			work.dependents.add(new_resource)
 			return new_resource
 
